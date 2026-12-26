@@ -6,13 +6,23 @@ from dotenv import load_dotenv
 from backend.database.db import initialize_database
 from backend.database.operations import (
     authenticate_user,
-    get_workout_history,
     register_user,
     save_workout,
     undo_last_workout,
 )
 from backend.routes.voice import process_voice_workout
-from backend.utils.validators import validate_workout_data
+from backend.routes.workout import get_member_workout_history, get_workout_coaching
+from backend.services.workout_progress import (
+    build_weight_chart_data,
+    get_exercise_options,
+    get_recent_workouts,
+)
+from backend.services.text_to_speech import get_or_synthesize_speech
+from backend.utils.validators import (
+    assess_weight_entry,
+    validate_workout_data,
+    weight_confirmation_required,
+)
 
 
 WORKOUT_FIELDS = ("exercise", "sets", "reps", "weight_kg")
@@ -86,7 +96,13 @@ st.title("Aro Voice Workout")
 st.write(f"Signed in as **{user['username']}** ({user['role']}).")
 if st.button("Log out"):
     st.session_state.pop("pending_workout", None)
+    st.session_state.pop("weight_confirmation", None)
     st.session_state.pop("voice_result", None)
+    st.session_state.pop("coaching_result", None)
+    st.session_state.pop("coaching_error", None)
+    st.session_state.pop("coaching_audio", None)
+    st.session_state.pop("coaching_audio_cache_key", None)
+    st.session_state.pop("speech_error", None)
     st.session_state.pop("authenticated_user", None)
     st.rerun()
 
@@ -102,7 +118,13 @@ if recording is not None:
 
 if recording is not None and st.button("Process recording"):
     st.session_state.pop("voice_result", None)
+    st.session_state.pop("coaching_result", None)
+    st.session_state.pop("coaching_error", None)
+    st.session_state.pop("coaching_audio", None)
+    st.session_state.pop("coaching_audio_cache_key", None)
+    st.session_state.pop("speech_error", None)
     st.session_state.pop("pending_workout", None)
+    st.session_state.pop("weight_confirmation", None)
     audio_bytes = recording.getvalue()
 
     if not audio_bytes:
@@ -139,6 +161,13 @@ if result is not None:
     if result.get("transcript"):
         st.subheader("Transcript")
         st.write(result["transcript"])
+
+    safety_result = result.get("safety_result", {})
+    if safety_result.get("requires_safety_review"):
+        st.warning(
+            "Pain was reported. Workout progression is paused for safety review. "
+            "The workout details remain available for logging."
+        )
 
     if result.get("workout_data") is not None:
         st.subheader("Extracted workout data")
@@ -196,6 +225,7 @@ if result is not None:
                     result["error"] = "Workout validation failed"
                     result["validation_result"] = None
                     st.session_state.pop("pending_workout", None)
+                    st.session_state.pop("weight_confirmation", None)
                 else:
                     result["workout_data"] = workout_data
                     result["validation_result"] = validation
@@ -205,6 +235,7 @@ if result is not None:
                         }
                     else:
                         st.session_state.pop("pending_workout", None)
+                        st.session_state.pop("weight_confirmation", None)
                 st.session_state["voice_result"] = result
                 st.rerun()
 
@@ -222,8 +253,63 @@ if pending_workout is not None:
         pending_validation = {"is_valid": False, "is_complete": False}
 
     if pending_validation.get("is_valid") and pending_validation.get("is_complete"):
-        if st.button("Save workout"):
-            member_id = st.session_state["authenticated_user"]["id"]
+        member = st.session_state["authenticated_user"]
+        try:
+            member_history = get_member_workout_history(member)
+        except Exception:
+            member_history = []
+            st.warning("Previous weights could not be checked right now.")
+
+        weight_assessment = assess_weight_entry(pending_workout, member_history)
+        confirmation_id = tuple(pending_workout[field] for field in WORKOUT_FIELDS)
+        confirmation_pending = (
+            st.session_state.get("weight_confirmation") == confirmation_id
+        )
+        needs_confirmation = weight_confirmation_required(
+            pending_workout,
+            member_history,
+            confirmed=not weight_assessment["is_suspicious"],
+        )
+        should_save = False
+
+        if needs_confirmation and not confirmation_pending:
+            if st.button("Save workout"):
+                st.session_state["weight_confirmation"] = confirmation_id
+                st.rerun()
+        elif needs_confirmation:
+            st.warning(
+                "This weight looks unusual. Check it before saving. "
+                "You can confirm the entered value or correct it below."
+            )
+            for reason in weight_assessment["reasons"]:
+                st.write(f"- {reason}")
+
+            with st.form("correct_suspicious_weight"):
+                corrected_weight = st.number_input(
+                    "Correct weight (kg)",
+                    min_value=0.0,
+                    value=float(pending_workout["weight_kg"]),
+                    step=0.5,
+                )
+                correction_submitted = st.form_submit_button("Use corrected weight")
+
+            if correction_submitted:
+                corrected_workout = dict(pending_workout)
+                corrected_workout["weight_kg"] = corrected_weight
+                corrected_validation = validate_workout_data(corrected_workout)
+                if corrected_validation["is_valid"] and corrected_validation["is_complete"]:
+                    st.session_state["pending_workout"] = corrected_workout
+                    st.session_state.pop("weight_confirmation", None)
+                    st.rerun()
+                st.error("Enter a valid non-negative weight.")
+
+            if st.button("Confirm and save entered weight"):
+                should_save = True
+        elif st.button("Save workout"):
+            should_save = True
+
+        if should_save:
+            member_id = member["id"]
             workout_to_save = {
                 field: pending_workout[field] for field in WORKOUT_FIELDS
             }
@@ -233,12 +319,79 @@ if pending_workout is not None:
                 st.error("Workout could not be saved. Please try again.")
             else:
                 st.session_state.pop("pending_workout", None)
+                st.session_state.pop("weight_confirmation", None)
                 st.success("Workout saved.")
+                st.session_state.pop("coaching_result", None)
+                st.session_state.pop("coaching_error", None)
+                st.session_state.pop("coaching_audio", None)
+                st.session_state.pop("coaching_audio_cache_key", None)
+                st.session_state.pop("speech_error", None)
+                try:
+                    coaching_result = get_workout_coaching(
+                        member,
+                        workout_to_save,
+                        result.get("safety_result", {}),
+                        transcript=result.get("transcript"),
+                        language_code=result.get("language_code"),
+                        language_probability=result.get("language_probability"),
+                    )
+                except Exception:
+                    st.session_state["coaching_error"] = (
+                        "Workout was saved, but coaching is temporarily unavailable."
+                    )
+                else:
+                    st.session_state["coaching_result"] = coaching_result
+                    st.session_state.pop("coaching_audio", None)
+                    st.session_state.pop("coaching_audio_cache_key", None)
+                    st.session_state.pop("speech_error", None)
+                    try:
+                        audio_bytes = get_or_synthesize_speech(
+                            st.session_state,
+                            coaching_result.get("explanation"),
+                            api_key,
+                            coaching_result.get("tts_language_code", "en-IN"),
+                        )
+                    except Exception:
+                        st.session_state["speech_error"] = (
+                            "Speech generation failed. The coaching explanation is still available."
+                        )
+                    else:
+                        st.session_state["coaching_audio"] = audio_bytes
     else:
         st.session_state.pop("pending_workout", None)
+        st.session_state.pop("weight_confirmation", None)
+coaching_error = st.session_state.get("coaching_error")
+if coaching_error:
+    st.warning(coaching_error)
 
+coaching_result = st.session_state.get("coaching_result")
+if isinstance(coaching_result, dict):
+    decision = coaching_result.get("decision", {})
+    status = decision.get("decision") if isinstance(decision, dict) else None
+    st.subheader("Coaching")
+    if status == "pause_progression":
+        st.warning("Progression paused due to a safety flag.")
+    elif status == "more_data_needed":
+        st.info("More workout data is needed before coaching can continue.")
+    elif status == "maintain_current_load":
+        st.info("Maintain the current load.")
+    else:
+        st.info("A coaching decision is not available right now.")
+
+    explanation = coaching_result.get("explanation")
+    if explanation:
+        st.write(explanation)
+speech_error = st.session_state.get("speech_error")
+if speech_error:
+    st.warning(speech_error)
+
+coaching_audio = st.session_state.get("coaching_audio")
+if coaching_audio:
+    st.audio(coaching_audio, format="audio/wav")
+member = st.session_state["authenticated_user"]
+member_id = member["id"]
+st.subheader("Workout progress")
 st.subheader("Workout history")
-member_id = st.session_state["authenticated_user"]["id"]
 if st.button("Undo last workout"):
     try:
         deleted = undo_last_workout(member_id)
@@ -249,13 +402,42 @@ if st.button("Undo last workout"):
             st.success("The last workout was removed.")
         else:
             st.info("There is no workout to undo.")
-
 try:
-    history = get_workout_history(member_id)
+    history = get_member_workout_history(member)
 except Exception:
     st.error("Workout history is temporarily unavailable.")
+    history = []
+
+if history:
+    exercises = get_exercise_options(history)
+    if exercises:
+        selected_exercise = st.selectbox("Exercise", exercises, key="progress_exercise")
+        chart_data = build_weight_chart_data(history, selected_exercise)
+        if len(chart_data) >= 2:
+            st.line_chart(
+                {
+                    "logged_at": [row["logged_at"] for row in chart_data],
+                    "weight_kg": [row["weight_kg"] for row in chart_data],
+                },
+                x="logged_at",
+                y="weight_kg",
+            )
+        else:
+            st.info("Not enough logged sessions for this exercise to show a weight trend yet.")
+        st.caption("This chart shows logged weight for this exercise only; it does not measure overall fitness.")
+    st.subheader("Recent workout history")
+    recent_history = get_recent_workouts(history)
+    st.table(
+        [
+            {
+                "Date": record.get("logged_at"),
+                "Exercise": record.get("exercise"),
+                "Sets": record.get("sets"),
+                "Reps": record.get("reps"),
+                "Weight (kg)": record.get("weight_kg"),
+            }
+            for record in recent_history
+        ]
+    )
 else:
-    if history:
-        st.table(history)
-    else:
-        st.info("No workouts have been saved yet.")
+    st.info("No workout history yet. Save workouts to start tracking logged weights.")

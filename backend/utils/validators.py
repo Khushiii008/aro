@@ -25,3 +25,66 @@ def validate_workout_data(data: dict) -> dict:
         "missing_fields": missing_fields,
         "errors": errors,
     }
+
+UNUSUALLY_HIGH_WEIGHT_KG = 500
+LARGE_WEIGHT_INCREASE_MULTIPLIER = 3
+MIN_LARGE_WEIGHT_INCREASE_KG = 50
+
+
+def assess_weight_entry(workout_data: dict, workout_history: list[dict]) -> dict:
+    """Return soft warnings for unusually high or sharply increased weights."""
+    if not isinstance(workout_data, dict):
+        return {"is_suspicious": False, "reasons": [], "previous_weight_kg": None}
+
+    exercise = workout_data.get("exercise")
+    weight_kg = workout_data.get("weight_kg")
+    if (
+        not isinstance(exercise, str)
+        or isinstance(weight_kg, bool)
+        or not isinstance(weight_kg, (int, float))
+        or weight_kg < 0
+    ):
+        return {"is_suspicious": False, "reasons": [], "previous_weight_kg": None}
+
+    previous_weight = None
+    if isinstance(workout_history, list):
+        for record in workout_history:
+            if not isinstance(record, dict):
+                continue
+            previous_exercise = record.get("exercise")
+            previous = record.get("weight_kg")
+            if (
+                isinstance(previous_exercise, str)
+                and previous_exercise.strip().casefold() == exercise.strip().casefold()
+                and isinstance(previous, (int, float))
+                and not isinstance(previous, bool)
+                and previous >= 0
+            ):
+                previous_weight = previous
+                break
+
+    reasons = []
+    if weight_kg >= UNUSUALLY_HIGH_WEIGHT_KG:
+        reasons.append("The entered weight is unusually high.")
+    if (
+        previous_weight is not None
+        and weight_kg >= previous_weight * LARGE_WEIGHT_INCREASE_MULTIPLIER
+        and weight_kg - previous_weight >= MIN_LARGE_WEIGHT_INCREASE_KG
+    ):
+        reasons.append(
+            f"This is a large increase from the previous {exercise} entry "
+            f"({previous_weight:g} kg)."
+        )
+
+    return {
+        "is_suspicious": bool(reasons),
+        "reasons": reasons,
+        "previous_weight_kg": previous_weight,
+    }
+
+
+def weight_confirmation_required(
+    workout_data: dict, workout_history: list[dict], confirmed: bool = False
+) -> bool:
+    """Whether a suspicious weight still needs explicit member confirmation."""
+    return not confirmed and assess_weight_entry(workout_data, workout_history)["is_suspicious"]
