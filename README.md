@@ -1,83 +1,123 @@
-# Aro — Your AI Workout Companion 🎙️
+# Aro — Your Personal AI Fitness Companion 🎙️
 
-**A voice-first AI workout companion powered by Sarvam AI.**
+**Your fitness journey, remembered. Your progress, understood.**
 
-Aro makes workout logging easier through natural speech. Members can report their workouts in English, Hindi, or Hinglish, while AI extracts structured workout information, validates it, and securely stores it.
+Aro is a multilingual, voice-first AI fitness companion powered by Sarvam AI. It helps individuals record workouts naturally, track their performance, monitor progress and receive ongoing, safety-conscious coaching.
+
+Instead of manually entering every workout detail, users can simply speak in **English, Hindi or Hinglish**. Aro converts their speech into structured workout records and uses their recorded history to provide cautious, explainable feedback.
 
 Built for the **Sarvam AI Year-End Hackathon 2026**.
 
 ---
 
-## 🚀 Project Overview
+## 🚀 Project Vision
 
-Traditional workout tracking requires manually entering exercises, sets, reps, and weights. This can interrupt the workout experience and make consistent tracking inconvenient.
+Fitness progress is more than completing individual workouts. It involves consistency, understanding performance changes, remembering previous sessions and making informed decisions over time.
 
-Aro aims to make fitness tracking conversational.
+People who exercise independently often have to manage these things themselves.
 
-Members simply speak about their workouts. Aro transcribes their speech, extracts workout details, checks for missing information, and saves validated records.
+Aro aims to make that journey easier through a personal AI companion that:
 
-The long-term goal is to evolve Aro into an intelligent coaching companion that understands workout progress and provides safety-first recommendations.
+- Remembers workout history.
+- Tracks exercise-specific performance.
+- Helps users understand progress patterns.
+- Monitors workout consistency as the product evolves.
+- Provides ongoing guidance based on recorded information.
+- Prioritizes safety over aggressive progression.
+
+**Aro is designed to complement a person's fitness journey, not replace human trainers or medical professionals.**
+
+---
 
 ## ✨ Features
 
-### Phase 1 — Voice Transcription ✅
+### Phase 1 — Voice Transcription <badge color="success">Complete</badge>
 
-- Speech-to-text using **Sarvam Saaras v4**.
-- Supports English, Hindi, and Hinglish.
+Powered by **Sarvam Saaras v4**.
+
+- Speech-to-text transcription.
+- English, Hindi and Hinglish support.
 - Automatic language detection.
-- Handles Hindi-English code-mixed speech.
-- Streamlit-based voice recording interface.
+- Hindi-English code-mixed speech handling.
+- Voice recording through the Streamlit interface.
 
-### Phase 2 — Workout Logging & Authentication ✅
+### Phase 2 — Workout Extraction, Authentication & Logging <badge color="success">Complete</badge>
 
 **AI-powered workout extraction**
+
 - Uses Sarvam LLM (`sarvam-105b`) to extract structured workout information.
-- Identifies:
-  - Exercise
-  - Sets
-  - Reps
-  - Weight (kg)
-- Returns structured JSON.
-- Identifies missing and invalid workout information.
-- Collects missing details before saving.
+- Identifies exercise, sets, reps and weight.
+- Converts natural speech into structured JSON.
+- Detects missing or invalid workout information.
+- Requests missing details before saving.
 
-**Validation and storage**
-- Python-based workout validation.
-- Persistent workout storage using SQLite.
-- Each workout is associated with its authenticated member.
-- Members can view their workout history.
-- Members can undo their latest workout.
+**Authentication and storage**
 
-**Authentication**
 - Member and trainer registration.
 - Login and logout.
 - PBKDF2-based password hashing.
 - Session-based authentication.
-- Role-aware application access.
+- SQLite-based persistent workout storage.
+- Member-scoped workout history.
+- Undo the latest workout entry.
+
+### Phase 3 — Coaching Intelligence & Progress Monitoring <badge color="success">Complete</badge>
+
+This phase transforms Aro from a workout logging application into an intelligent, safety-conscious fitness companion.
+
+**1. Safety-aware workout processing**
+
+- Detects pain-related expressions in English, Hindi and Hinglish.
+- Handles negation to reduce false pain detection.
+- Identifies mentioned body parts.
+- Flags ambiguous pain reports for safety review.
+- Python-based safety checks remain authoritative over AI-generated output.
+- Pauses workout progression when a safety review is required.
+- Does not diagnose injuries or prescribe treatment.
+
+**2. Rule-based coaching engine**
+
+- Retrieves the authenticated member's workout history.
+- Uses previous workout records to provide context.
+- Explains when more workout information is needed.
+- Avoids recommending weight increases based solely on historical numbers.
+- Prioritizes safety before progression.
+- Does not invent workout data or unsupported performance improvements.
+
+**3. Multilingual AI coaching**
+
+- Coaching explanations in English, Hindi and Hinglish.
+- Language selection using transcription metadata and language cues.
+- Conversational Hinglish responses.
+- Coaching explanations grounded in available workout information.
+
+**4. Voice responses using Sarvam Bulbul**
+
+- Text-to-speech using `bulbul:v3`.
+- English and Hindi voice output.
+- Speaks the same coaching explanation displayed in the application.
+- Audio caching to avoid unnecessary repeated generation.
+
+**5. Workout progress monitoring**
+
+- Exercise-specific weight selection.
+- Chronological workout weight charts.
+- Recent workout history table.
+- Member-scoped progress data.
+- Empty-history and insufficient-data handling.
+- Charts display recorded weights, not an overall measure of fitness.
+
+**6. Suspicious-weight confirmation**
+
+- Flags unusually high workout weights.
+- Detects unusually large increases compared with the member's previous recorded weight for the same exercise.
+- Allows users to confirm or correct an entry.
+- Does not silently modify or clamp entered values.
 
 **Testing**
-- 20 automated tests passing.
 
-### Phase 3 — Coaching Intelligence 🚧
-
-Currently in development.
-
-Planned features:
-- Analyze previous workout history.
-- Recommend appropriate weight progression.
-- Suggest rest periods.
-- Detect pain reports and prioritize safety.
-- Generate personalized coaching responses.
-- Voice responses using Sarvam Bulbul TTS.
-
-### Phase 4 — Trainer Dashboard & Deployment 📅
-
-Planned features:
-- Trainer dashboard.
-- Monitor assigned members.
-- Track workout progress.
-- Identify inactivity and performance stalls.
-- Deploy the application for public access.
+- 71 automated tests passing.
+- Coverage across safety detection, coaching, voice processing, TTS, workout validation, progress tracking and authentication-related functionality.
 
 ---
 
@@ -85,11 +125,12 @@ Planned features:
 
 | Technology | Purpose |
 |---|---|
-| Python 3.12 | Backend logic |
+| Python 3.12 | Application and backend logic |
 | Streamlit | User interface |
 | Sarvam Saaras v4 | Speech-to-text |
 | Sarvam LLM (`sarvam-105b`) | Workout information extraction |
-| SQLite | Database |
+| Sarvam Bulbul (`bulbul:v3`) | Text-to-speech |
+| SQLite | Persistent database |
 | python-dotenv | Environment configuration |
 | unittest | Automated testing |
 
@@ -127,7 +168,8 @@ Aro/
 │   │   ├── speech_to_text.py
 │   │   ├── text_to_speech.py
 │   │   ├── safety.py
-│   │   └── workout_engine.py
+│   │   ├── workout_engine.py
+│   │   └── workout_progress.py
 │   │
 │   └── utils/
 │       └── validators.py
@@ -143,7 +185,11 @@ Aro/
     ├── test_workout.py
     ├── test_database.py
     ├── test_auth.py
-    └── test_workouts.py
+    ├── test_workouts.py
+    ├── test_text_to_speech.py
+    ├── test_progress.py
+    ├── test_voice.py
+    └── test_weight_validation.py
 ```
 
 ---
@@ -207,33 +253,39 @@ Run the automated test suite:
 python -m unittest discover -s tests -v
 ```
 
-The current test suite contains **20 passing tests** covering authentication, database operations, and workout functionality.
+**Current status: 71 passing automated tests.**
+
+The test suite covers workout extraction, validation, authentication, database operations, voice processing, safety detection, coaching logic, text-to-speech, progress tracking and suspicious-weight confirmation.
 
 ---
 
-## 🏗️ Development Roadmap
+## 🗺️ Development Roadmap
 
 | Phase | Description | Status |
 |---|---|---|
-| Phase 1 | Voice transcription | ✅ Completed |
-| Phase 2 | Workout logging & authentication | ✅ Completed |
-| Phase 3 | Coaching intelligence | 🚧 In progress |
-| Phase 4 | Trainer dashboard & deployment | 📅 Upcoming |
-| Phase 5 | Extended testing | 📅 Upcoming |
-| Phase 6 | Final hackathon submission | 📅 Upcoming |
+| Phase 1 | Voice transcription using Saaras | ✅ Complete |
+| Phase 2 | Workout extraction, authentication and logging | ✅ Complete |
+| Phase 3 | Coaching intelligence, safety, TTS and progress monitoring | ✅ Complete |
+| Phase 4 | Personal fitness profiles and goal-aware coaching | 🚧 Next |
+| Phase 5 | Long-term monitoring, consistency and progress insights | 📅 Planned |
+| Phase 6 | UI refinement, final testing, deployment and hackathon readiness | 📅 Planned |
+
+*The roadmap may evolve as the product is tested and refined.*
 
 ---
 
 ## 🔐 Safety Principles
 
-Aro is designed around the following principles:
+Aro follows these principles:
 
 - Validate workout information before storing it.
 - Never silently invent missing workout details.
-- Keep user workout records associated with authenticated accounts.
+- Keep workout records scoped to authenticated members.
 - Protect API credentials.
-- Pain reports must take priority over workout progression.
-- Aro must not diagnose injuries or replace professional medical advice.
+- Treat pain reports as a priority over workout progression.
+- Never recommend progression solely from historical numbers.
+- Avoid diagnosing injuries or replacing professional medical advice.
+- Make coaching explanations understandable and grounded in available data.
 
 ---
 
@@ -245,16 +297,30 @@ Aro is designed around the following principles:
 
 **Developer:** Solo project
 
-**Repository:** [github.com/Khushiii008/aro](https://github.com/Khushiii008/aro)
+**Repository:** https://github.com/Khushiii008/aro
+
+**Built using:** Sarvam AI
 
 ---
 
 ## 📌 Current Progress
 
-Phase 1 and Phase 2 are complete.
+Phases 1, 2 and 3 are complete.
 
-Aro can currently transcribe spoken workout updates, extract structured workout information, collect missing details, validate records, authenticate users, and store workout history.
+Aro currently supports:
 
-Development is now focused on transforming Aro from a workout logging application into an intelligent, safety-first AI workout companion.
+- Multilingual voice-based workout transcription.
+- AI-powered workout information extraction.
+- Member authentication and workout history.
+- Safety-aware coaching and pain detection.
+- English, Hindi and Hinglish coaching explanations.
+- Voice responses through Sarvam Bulbul.
+- Exercise-specific progress charts.
+- Suspicious-weight confirmation.
+- 71 passing automated tests.
 
-**Built with ❤️ using Sarvam AI.**
+The next development milestone is **personalization**: helping Aro understand individual fitness goals and connect those goals with workout history and progress over time.
+
+**Aro — Your fitness journey, remembered. Your progress, understood.**
+
+Built with ❤️ using Sarvam AI.
