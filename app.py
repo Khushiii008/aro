@@ -1,14 +1,14 @@
-﻿import streamlit as st
+import streamlit as st
 from dotenv import load_dotenv
 import os
 
-from backend.services.speech_to_text import transcribe_audio
+from backend.routes.voice import process_voice_workout
 
 
 load_dotenv()
 api_key = os.getenv("SARVAM_API_KEY")
 
-st.set_page_config(page_title="Aro Voice Transcription", page_icon="🎙️")
+st.set_page_config(page_title="Aro Voice Transcription", page_icon="\U0001F399\ufe0f")
 st.title("Aro Voice Transcription")
 st.write("Record a workout update and view its transcription.")
 
@@ -26,16 +26,36 @@ if recording is not None and st.button("Transcribe recording"):
         st.error("Sarvam API key is missing. Set SARVAM_API_KEY in your environment or .env file.")
     else:
         try:
-            with st.spinner("Transcribing audio..."):
-                result = transcribe_audio(audio_bytes, api_key)
+            with st.spinner("Processing audio..."):
+                result = process_voice_workout(audio_bytes, api_key)
         except Exception:
-            st.error("Transcription failed. Please try again.")
+            st.error("Audio processing failed. Please try again.")
         else:
-            if result["transcript"]:
+            if result.get("transcript"):
                 st.subheader("Transcript")
                 st.write(result["transcript"])
 
-                st.write("Detected language:", result["language_code"])
-                st.write("Language confidence:", result["language_probability"])
-            else:
+            if result.get("workout_data") is not None:
+                st.subheader("Extracted workout data")
+                st.json(result["workout_data"])
+
+            validation = result.get("validation_result")
+            if validation is not None:
+                errors = validation.get("errors", {})
+                missing_fields = validation.get("missing_fields", [])
+
+                if errors:
+                    st.error("Validation errors:")
+                    for field, message in errors.items():
+                        st.write(f"- {field}: {message}")
+
+                if missing_fields:
+                    st.warning("Missing workout information: " + ", ".join(missing_fields))
+
+                if validation.get("is_valid") and validation.get("is_complete"):
+                    st.success("Workout data passed validation.")
+
+            if result.get("error"):
+                st.error(result["error"])
+            elif not result.get("transcript"):
                 st.info("No speech was detected. Please record again.")
