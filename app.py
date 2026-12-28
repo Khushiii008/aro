@@ -481,20 +481,137 @@ if st.button("Undo last workout"):
             st.success("The last workout was removed.")
         else:
             st.info("There is no workout to undo.")
+safety_result = result.get("safety_result") if isinstance(result, dict) else None
 try:
-    progress = get_member_progress(member)
+    progress = get_member_progress(member, safety_result)
     history = progress["history"]
     insights = progress["insights"]
+    long_term_summary = progress["long_term_summary"]
 except Exception:
     st.error("Workout history is temporarily unavailable.")
     history = []
     insights = None
+    long_term_summary = None
 
+if long_term_summary is not None:
+    st.subheader("Long-term summary")
+    st.write(long_term_summary["summary"])
+    if long_term_summary["positive_patterns"]:
+        st.write("**What is going well**")
+        for item in long_term_summary["positive_patterns"]:
+            st.write(f"- {item}")
+    if long_term_summary["areas_to_watch"]:
+        st.write("**What may need attention**")
+        for item in long_term_summary["areas_to_watch"]:
+            st.write(f"- {item}")
+    if long_term_summary["profile_context"]:
+        st.caption(long_term_summary["profile_context"])
 if insights is not None:
     st.subheader("Progress insights")
-    st.write(insights["consistency"])
-    for insight in insights["performance"]:
-        st.write(f"- {insight}")
+    weekly_consistency = insights["weekly_consistency"]
+    st.write(weekly_consistency["summary"])
+    pattern_labels = {
+        "consistent": "Consistent recorded activity",
+        "improving": "Recorded activity is improving",
+        "declining": "Recorded activity is declining",
+        "irregular": "Recorded activity is irregular",
+        "insufficient_history": "Not enough recorded history to identify a pattern",
+    }
+    st.write("Pattern: " + pattern_labels[weekly_consistency["pattern"]])
+    st.table(
+        [
+            {
+                "Week": f"{week['week_start']} to {week['week_end']}",
+                "Logged workout days": week["workout_days"],
+                "Weekly target": (
+                    week["target_days"]
+                    if week["target_days"] is not None
+                    else "Not set"
+                ),
+                "Status": (
+                    "In progress"
+                    if week["is_current_week"]
+                    else "No target"
+                    if week["target_days"] is None
+                    else "Target met in logs"
+                    if week["status"] == "met_target"
+                    else "Below logged target"
+                ),
+            }
+            for week in weekly_consistency["weeks"]
+        ]
+    )
+    st.caption("Counts use distinct recorded dates. Missing logs do not prove that no workout happened.")
+    undated_records = weekly_consistency["undated_records"]
+    if undated_records:
+        st.caption(f"{undated_records} workout record(s) with missing or invalid dates were excluded.")
+    inactivity = insights["inactivity"]
+    inactivity_labels = {
+        "no_history": "No workout history yet",
+        "unavailable": "No valid past workout date available",
+        "recent_activity": "Recent recorded activity",
+        "moderate_gap": "Moderate gap in recorded activity",
+        "extended_gap": "Extended gap in recorded activity",
+    }
+    st.subheader("Activity check-in")
+    st.write(inactivity_labels[inactivity["status"]])
+    if inactivity["last_recorded_date"] is not None:
+        st.caption(
+            f"Last recorded workout: {inactivity['last_recorded_date']} "
+            f"({inactivity['days_since_last_workout']} days ago)."
+        )
+    st.write(inactivity["message"])
+    st.subheader("Exercise-specific performance trends")
+    trend_labels = {
+        "improving": "Improving recorded performance",
+        "stable": "Stable recorded performance",
+        "declining": "Declining recorded performance",
+        "mixed": "Mixed recorded pattern",
+        "insufficient_data": "Not enough comparable history",
+        "goal_not_measurable": "Goal measure not present in workout logs",
+    }
+    if not insights["performance_trends"]:
+        st.info("No dated exercise sessions are available for comparison yet.")
+    for trend in insights["performance_trends"]:
+        st.markdown(
+            f"**{trend['exercise']} - {trend_labels[trend['trend']]}** "
+            f"({trend['session_count']} recorded sessions)"
+        )
+        st.write(trend["explanation"])
+        metrics = trend["metric_comparisons"]
+        for metric, label, unit in (
+            ("weight_kg", "Load", " kg"),
+            ("sets", "Sets", ""),
+            ("reps", "Reps per set", ""),
+        ):
+            comparison = metrics[metric]
+            if comparison is not None:
+                st.caption(
+                    f"{label}: earlier median {comparison['earlier_median']:g}{unit}; "
+                    f"recent median {comparison['recent_median']:g}{unit} "
+                    f"({comparison['direction']})."
+                )
+    st.subheader("Possible stalled progress")
+    stalled_progress = insights["stalled_progress"]
+    st.write(stalled_progress["summary"])
+    if stalled_progress["items"]:
+        plateau_labels = {
+            "possible_plateau": "Possible plateau",
+            "insufficient_data": "Not enough reliable data",
+            "not_measurable": "Goal measure not available",
+            "not_stalled": "No plateau detected",
+        }
+        for item in stalled_progress["items"]:
+            st.markdown(f"**{item['exercise']} - {plateau_labels[item['status']]}**")
+            st.write(item["explanation"])
+            if item["evidence"]:
+                st.caption("Evidence: " + "; ".join(item["evidence"]))
+    else:
+        st.info("No exercise history is available for plateau checks yet.")
+    if insights["performance"]:
+        with st.expander("Earliest and latest recorded values"):
+            for insight in insights["performance"]:
+                st.write(f"- {insight}")
     st.caption(insights["goal_context"])
     if insights["experience_context"]:
         st.caption(insights["experience_context"])

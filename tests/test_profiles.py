@@ -166,8 +166,8 @@ class FitnessProfileTests(unittest.TestCase):
         self.assertIn("endurance", updated_coaching["explanation"].lower())
         self.assertIn("Strength context", first_progress["insights"]["goal_context"])
         self.assertIn("Endurance context", updated_progress["insights"]["goal_context"])
-        self.assertIn("1 days per week", first_progress["insights"]["consistency"])
-        self.assertIn("4 days per week", updated_progress["insights"]["consistency"])
+        self.assertEqual(first_progress["insights"]["weekly_consistency"]["target_days_per_week"], 1)
+        self.assertEqual(updated_progress["insights"]["weekly_consistency"]["target_days_per_week"], 4)
         self.assertEqual(updated_progress["history"][0]["exercise"], "Squat")
 
     def test_missing_profile_keeps_coaching_and_progress_available(self):
@@ -187,7 +187,7 @@ class FitnessProfileTests(unittest.TestCase):
 
         self.assertEqual(coaching["decision"]["decision"], "more_data_needed")
         self.assertIn("set a primary goal", progress["insights"]["goal_context"])
-        self.assertIn("not enough dated workout history", progress["insights"]["consistency"])
+        self.assertIn("No valid workout dates", progress["insights"]["consistency"])
         self.assertEqual(progress["history"], [])
     def test_missing_profile_returns_none(self):
         self.assertIsNone(profile_route.get_fitness_profile(self.member_one))

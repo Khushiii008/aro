@@ -33,8 +33,8 @@ class ProgressInsightTests(unittest.TestCase):
             history, {"target_workout_days_per_week": 1}, self.TODAY
         )
 
-        self.assertIn("4 distinct workout days", result["consistency"])
-        self.assertIn("met or exceeded", result["consistency"])
+        self.assertEqual(result["weekly_consistency"]["weeks"][-2]["workout_days"], 1)
+        self.assertIn("met your target of 1 per week in 4 weeks", result["consistency"])
 
     def test_consistency_reports_below_target_without_claiming_it_was_met(self):
         history = [
@@ -46,8 +46,8 @@ class ProgressInsightTests(unittest.TestCase):
             history, {"target_workout_days_per_week": 2}, self.TODAY
         )
 
-        self.assertIn("2 distinct workout days", result["consistency"])
-        self.assertIn("below", result["consistency"])
+        self.assertIn("met your target of 2 per week in 0 weeks", result["consistency"])
+        self.assertEqual(result["weekly_consistency"]["weeks"][-2]["status"], "below_target")
 
     def test_performance_comparison_uses_recorded_values_and_dates(self):
         history = [
@@ -70,14 +70,14 @@ class ProgressInsightTests(unittest.TestCase):
             [self._workout(1, "2026-07-20 10:00:00")], None, self.TODAY
         )
 
-        self.assertIn("Set a weekly target", result["consistency"])
+        self.assertIn("No weekly target is set", result["consistency"])
         self.assertIn("set a primary goal", result["goal_context"])
         self.assertIsNone(result["experience_context"])
 
     def test_insufficient_history_is_reported_transparently(self):
         result = generate_progress_insights([], None, self.TODAY)
 
-        self.assertIn("not enough dated workout history", result["consistency"])
+        self.assertIn("No valid workout dates", result["consistency"])
         self.assertIn("not yet two dated entries", result["performance"][0])
 
     def test_old_history_does_not_count_as_recent_consistency(self):
@@ -87,8 +87,8 @@ class ProgressInsightTests(unittest.TestCase):
             self.TODAY,
         )
 
-        self.assertIn("No workouts are recorded", result["consistency"])
-        self.assertIn("cannot be assessed", result["consistency"])
+        self.assertIn("No valid workout dates", result["consistency"])
+        self.assertIn("cannot show whether you exercised without logging", result["consistency"])
 
     def test_member_route_uses_only_the_authenticated_members_data(self):
         first = {"id": 40, "username": "first", "role": "member"}
