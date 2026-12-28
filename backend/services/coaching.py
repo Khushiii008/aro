@@ -67,9 +67,72 @@ def select_coaching_language(
     return "english"
 
 
-def explain_coaching_decision(decision: dict, language: str = "english") -> str:
-    """Localize an authoritative engine decision without changing its meaning."""
+_PROFILE_CONTEXT = {
+    "english": {
+        "goals": {
+            "Strength": "For your strength goal, future load changes should follow your recorded results.",
+            "Muscle building": "For muscle building, future load changes should follow your recorded results.",
+            "Endurance": "For endurance, future load changes should follow your recorded results.",
+            "General fitness": "For general fitness, future load changes should follow your recorded results.",
+            "Flexibility": "Your flexibility goal alone does not call for a load change; recorded results still guide it.",
+        },
+        "experience": {
+            "Beginner": "As a beginner, keep guidance grounded in the sessions you have logged.",
+            "Intermediate": "At your intermediate experience level, keep guidance grounded in logged sessions.",
+            "Advanced": "Even at an advanced level, keep guidance grounded in logged sessions.",
+        },
+    },
+    "hindi": {
+        "goals": {
+            "Strength": "\u0906\u092a\u0915\u0947 \u0924\u093e\u0915\u0924 \u0915\u0947 \u0932\u0915\u094d\u0937\u094d\u092f \u0915\u0947 \u0932\u093f\u090f, \u0906\u0917\u0947 \u0915\u093e \u0935\u091c\u093c\u0928 \u092c\u0926\u0932\u093e\u0935 \u0906\u092a\u0915\u0947 \u0926\u0930\u094d\u091c \u0915\u093f\u090f \u0917\u090f \u0928\u0924\u0940\u091c\u094b\u0902 \u092a\u0930 \u0906\u0927\u093e\u0930\u093f\u0924 \u0939\u094b\u0917\u093e\u0964",
+            "Muscle building": "\u092e\u0938\u0932 \u092c\u0928\u093e\u0928\u0947 \u0915\u0947 \u0932\u0915\u094d\u0937\u094d\u092f \u0915\u0947 \u0932\u093f\u090f, \u0906\u0917\u0947 \u0915\u093e \u0935\u091c\u093c\u0928 \u092c\u0926\u0932\u093e\u0935 \u0906\u092a\u0915\u0947 \u0926\u0930\u094d\u091c \u0915\u093f\u090f \u0917\u090f \u0928\u0924\u0940\u091c\u094b\u0902 \u092a\u0930 \u0906\u0927\u093e\u0930\u093f\u0924 \u0939\u094b\u0917\u093e\u0964",
+            "Endurance": "\u090f\u0902\u0921\u094d\u092f\u094b\u0930\u0947\u0902\u0938 \u0915\u0947 \u0932\u0915\u094d\u0937\u094d\u092f \u0915\u0947 \u0932\u093f\u090f, \u0906\u0917\u0947 \u0915\u093e \u0935\u091c\u093c\u0928 \u092c\u0926\u0932\u093e\u0935 \u0906\u092a\u0915\u0947 \u0926\u0930\u094d\u091c \u0915\u093f\u090f \u0917\u090f \u0928\u0924\u0940\u091c\u094b\u0902 \u092a\u0930 \u0906\u0927\u093e\u0930\u093f\u0924 \u0939\u094b\u0917\u093e\u0964",
+            "General fitness": "\u0938\u093e\u092e\u093e\u0928\u094d\u092f \u092b\u093f\u091f\u0928\u0947\u0938 \u0915\u0947 \u0932\u0915\u094d\u0937\u094d\u092f \u0915\u0947 \u0932\u093f\u090f, \u0906\u0917\u0947 \u0915\u093e \u0935\u091c\u093c\u0928 \u092c\u0926\u0932\u093e\u0935 \u0906\u092a\u0915\u0947 \u0926\u0930\u094d\u091c \u0915\u093f\u090f \u0917\u090f \u0928\u0924\u0940\u091c\u094b\u0902 \u092a\u0930 \u0906\u0927\u093e\u0930\u093f\u0924 \u0939\u094b\u0917\u093e\u0964",
+            "Flexibility": "\u0932\u091a\u0940\u0932\u093e\u092a\u0928 \u0915\u093e \u0932\u0915\u094d\u0937\u094d\u092f \u0905\u092a\u0928\u0947 \u0906\u092a \u092e\u0947\u0902 \u0935\u091c\u093c\u0928 \u092c\u0926\u0932\u0928\u0947 \u0915\u093e \u0915\u093e\u0930\u0923 \u0928\u0939\u0940\u0902 \u0939\u0948; \u092c\u0926\u0932\u093e\u0935 \u0926\u0930\u094d\u091c \u0928\u0924\u0940\u091c\u094b\u0902 \u092a\u0930 \u0906\u0927\u093e\u0930\u093f\u0924 \u0939\u094b\u0917\u093e\u0964",
+        },
+        "experience": {
+            "Beginner": "\u0936\u0941\u0930\u0941\u0906\u0924\u0940 \u0938\u094d\u0924\u0930 \u092a\u0930 \u0938\u0932\u093e\u0939 \u0906\u092a\u0915\u0947 \u0926\u0930\u094d\u091c \u0915\u093f\u090f \u0917\u090f \u0935\u0930\u094d\u0915\u0906\u0909\u091f \u092a\u0930 \u0906\u0927\u093e\u0930\u093f\u0924 \u0930\u0939\u0947\u0917\u0940\u0964",
+            "Intermediate": "\u0906\u092a\u0915\u0947 \u0907\u0902\u091f\u0930\u092e\u0940\u0921\u093f\u090f\u091f \u0938\u094d\u0924\u0930 \u092a\u0930 \u092d\u0940 \u0938\u0932\u093e\u0939 \u0926\u0930\u094d\u091c \u0915\u093f\u090f \u0917\u090f \u0935\u0930\u094d\u0915\u0906\u0909\u091f \u092a\u0930 \u0906\u0927\u093e\u0930\u093f\u0924 \u0930\u0939\u0947\u0917\u0940\u0964",
+            "Advanced": "\u090f\u0921\u0935\u093e\u0902\u0938 \u0938\u094d\u0924\u0930 \u092a\u0930 \u092d\u0940 \u092c\u0926\u0932\u093e\u0935 \u0915\u0947 \u0932\u093f\u090f \u0926\u0930\u094d\u091c \u0915\u093f\u090f \u0917\u090f \u0935\u0930\u094d\u0915\u0906\u0909\u091f \u0915\u093e \u0906\u0927\u093e\u0930 \u091c\u093c\u0930\u0942\u0930\u0940 \u0939\u0948\u0964",
+        },
+    },
+    "hinglish": {
+        "goals": {
+            "Strength": "Strength goal ke liye, aage load change aapke recorded results ke basis par hoga.",
+            "Muscle building": "Muscle building ke liye, aage load change aapke recorded results ke basis par hoga.",
+            "Endurance": "Endurance goal ke liye, aage load change aapke recorded results ke basis par hoga.",
+            "General fitness": "General fitness ke liye, aage load change aapke recorded results ke basis par hoga.",
+            "Flexibility": "Flexibility goal se khud-ba-khud load change nahi hota; decision recorded results par rahega.",
+        },
+        "experience": {
+            "Beginner": "Beginner level par guidance aapke logged sessions ko dekhkar hi hogi.",
+            "Intermediate": "Intermediate level par bhi guidance logged sessions ke basis par rahegi.",
+            "Advanced": "Advanced level par bhi change ke liye logged sessions ka support chahiye.",
+        },
+    },
+}
+
+def explain_coaching_decision(
+    decision: dict,
+    language: str = "english",
+    profile: dict | None = None,
+) -> str:
+    """Localize an authoritative decision and optionally add profile context."""
     language_key = language.casefold() if isinstance(language, str) else "english"
     explanations = _EXPLANATIONS.get(language_key, _EXPLANATIONS["english"])
     status = decision.get("decision") if isinstance(decision, dict) else "unknown"
-    return explanations.get(status, explanations["unknown"])
+    explanation = explanations.get(status, explanations["unknown"])
+
+    # Safety language remains definitive and is never softened with profile context.
+    if status == PAUSE_PROGRESSION or not isinstance(profile, dict):
+        return explanation
+
+    context = _PROFILE_CONTEXT.get(language_key, _PROFILE_CONTEXT["english"])
+    additions = []
+    goal = profile.get("primary_goal")
+    experience = profile.get("experience_level")
+    if goal in context["goals"]:
+        additions.append(context["goals"][goal])
+    if experience in context["experience"]:
+        additions.append(context["experience"][experience])
+    return " ".join([explanation, *additions])

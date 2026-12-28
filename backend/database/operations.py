@@ -1,11 +1,12 @@
 import hashlib
 import hmac
+import json
 import secrets
 import sqlite3
 from contextlib import closing
 
 from backend.database.db import get_connection
-from backend.utils.validators import validate_workout_data
+from backend.utils.validators import validate_fitness_profile, validate_workout_data
 
 
 _PBKDF2_ITERATIONS = 600_000
@@ -170,3 +171,82 @@ def undo_last_workout(member_id: int) -> bool:
         )
         connection.commit()
         return cursor.rowcount > 0
+
+def get_member_profile(member_id: int) -> dict | None:
+    """Return one member's fitness profile, or None when it is not set up."""
+    with closing(get_connection()) as connection:
+        row = connection.execute(
+            "SELECT primary_goal, experience_level, target_workout_days_per_week, "
+            "preferred_workout_duration_minutes, available_equipment "
+            "FROM member_profiles WHERE member_id = ?",
+            (member_id,),
+        ).fetchone()
+
+    if row is None:
+        return None
+
+    try:
+        equipment = json.loads(row[4])
+    except (TypeError, ValueError):
+        equipment = []
+    if not isinstance(equipment, list):
+        equipment = []
+
+    return {
+        "primary_goal": row[0],
+        "experience_level": row[1],
+        "target_workout_days_per_week": row[2],
+        "preferred_workout_duration_minutes": row[3],
+        "available_equipment": equipment,
+    }
+
+
+def save_member_profile(member_id: int, profile: dict) -> dict:
+    """Create or update a member's profile and return its normalized values."""
+    validation = validate_fitness_profile(profile)
+    if not validation["is_valid"]:
+        details = "; ".join(
+            f"{field}: {message}" for field, message in validation["errors"].items()
+        )
+        raise ValueError("Fitness profile is invalid (" + details + ")")
+
+    normalized = {
+        "primary_goal": profile.get("primary_goal") or None,
+        "experience_level": profile.get("experience_level") or None,
+        "target_workout_days_per_week": profile.get("target_workout_days_per_week"),
+        "preferred_workout_duration_minutes": profile.get(
+            "preferred_workout_duration_minutes"
+        ),
+        "available_equipment": profile.get("available_equipment") or [],
+    }
+    with closing(get_connection()) as connection:
+        try:
+            connection.execute(
+                "INSERT INTO member_profiles (member_id, primary_goal, experience_level, "
+                "target_workout_days_per_week, preferred_workout_duration_minutes, "
+                "available_equipment) VALUES (?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT(member_id) DO UPDATE SET "
+                "primary_goal = excluded.primary_goal, "
+                "experience_level = excluded.experience_level, "
+                "target_workout_days_per_week = excluded.target_workout_days_per_week, "
+                "preferred_workout_duration_minutes = "
+                "excluded.preferred_workout_duration_minutes, "
+                "available_equipment = excluded.available_equipment",
+                (
+                    member_id,
+                    normalized["primary_goal"],
+                    normalized["experience_level"],
+                    normalized["target_workout_days_per_week"],
+                    normalized["preferred_workout_duration_minutes"],
+                    json.dumps(normalized["available_equipment"]),
+                ),
+            )
+            connection.commit()
+        except sqlite3.IntegrityError as exc:
+            connection.rollback()
+            raise ValueError("Fitness profile could not be saved for this member") from exc
+        except sqlite3.Error:
+            connection.rollback()
+            raise
+
+    return normalized

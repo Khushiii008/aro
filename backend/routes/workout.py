@@ -1,4 +1,5 @@
 from backend.database.operations import get_workout_history
+from backend.routes.profile import get_fitness_profile
 from backend.services.coaching import (
     explain_coaching_decision,
     select_coaching_language,
@@ -23,6 +24,10 @@ def get_workout_coaching(
         raise ValueError("A valid authenticated member ID is required")
 
     history = get_workout_history(member_id)
+    try:
+        profile = get_fitness_profile(authenticated_user)
+    except Exception:
+        profile = None
     decision = evaluate_workout(current_workout, history, safety_result)
     language = select_coaching_language(
         language_code,
@@ -31,7 +36,7 @@ def get_workout_coaching(
     )
     return {
         "decision": decision,
-        "explanation": explain_coaching_decision(decision, language),
+        "explanation": explain_coaching_decision(decision, language, profile),
         "language": language,
         "tts_language_code": "en-IN" if language == "english" else "hi-IN",
     }

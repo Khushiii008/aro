@@ -88,3 +88,47 @@ def weight_confirmation_required(
 ) -> bool:
     """Whether a suspicious weight still needs explicit member confirmation."""
     return not confirmed and assess_weight_entry(workout_data, workout_history)["is_suspicious"]
+
+FITNESS_GOALS = (
+    "Strength",
+    "Muscle building",
+    "Endurance",
+    "General fitness",
+    "Flexibility",
+)
+FITNESS_EXPERIENCE_LEVELS = ("Beginner", "Intermediate", "Advanced")
+FITNESS_EQUIPMENT_OPTIONS = ("Gym", "Home equipment", "Bodyweight")
+
+
+def validate_fitness_profile(profile: dict) -> dict:
+    """Validate optional member fitness profile fields."""
+    errors = {}
+    if not isinstance(profile, dict):
+        return {"is_valid": False, "errors": {"profile": "must be a dictionary"}}
+
+    primary_goal = profile.get("primary_goal")
+    if primary_goal not in (None, "") and primary_goal not in FITNESS_GOALS:
+        errors["primary_goal"] = "must be one of the supported fitness goals"
+
+    experience_level = profile.get("experience_level")
+    if experience_level not in (None, "") and experience_level not in FITNESS_EXPERIENCE_LEVELS:
+        errors["experience_level"] = "must be Beginner, Intermediate, or Advanced"
+
+    target_days = profile.get("target_workout_days_per_week")
+    if target_days is not None and (type(target_days) is not int or not 1 <= target_days <= 7):
+        errors["target_workout_days_per_week"] = "must be an integer from 1 to 7"
+
+    duration = profile.get("preferred_workout_duration_minutes")
+    if duration is not None and (type(duration) is not int or duration <= 0):
+        errors["preferred_workout_duration_minutes"] = "must be a positive integer"
+
+    equipment = profile.get("available_equipment")
+    if equipment is not None:
+        if (
+            not isinstance(equipment, list)
+            or any(item not in FITNESS_EQUIPMENT_OPTIONS for item in equipment)
+            or len(equipment) != len(set(equipment))
+        ):
+            errors["available_equipment"] = "must contain unique supported equipment options"
+
+    return {"is_valid": not errors, "errors": errors}

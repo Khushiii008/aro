@@ -165,5 +165,93 @@ class WorkoutEngineTests(unittest.TestCase):
         history.assert_not_called()
 
 
+    def test_goals_and_experience_context_explanations_without_changing_decisions(self):
+        decision = evaluate_workout(CURRENT_WORKOUT, HISTORY, NO_PAIN)
+        strength = explain_coaching_decision(
+            decision,
+            profile={"primary_goal": "Strength", "experience_level": "Beginner"},
+        )
+        endurance = explain_coaching_decision(
+            decision,
+            profile={"primary_goal": "Endurance", "experience_level": "Advanced"},
+        )
+
+        self.assertEqual(decision["decision"], MAINTAIN_CURRENT_LOAD)
+        self.assertIn("strength goal", strength)
+        self.assertIn("As a beginner", strength)
+        self.assertIn("endurance", endurance.lower())
+        self.assertIn("advanced level", endurance.lower())
+        self.assertNotIn("increase", strength.lower())
+        self.assertNotIn("increase", endurance.lower())
+
+    def test_missing_or_unset_profile_keeps_existing_explanation(self):
+        decision = evaluate_workout(CURRENT_WORKOUT, HISTORY, NO_PAIN)
+        current = explain_coaching_decision(decision)
+
+        self.assertEqual(explain_coaching_decision(decision, profile=None), current)
+        self.assertEqual(
+            explain_coaching_decision(decision, profile={"primary_goal": None}),
+            current,
+        )
+
+    def test_route_uses_each_authenticated_members_own_profile(self):
+        members = (
+            {"id": 31, "username": "one", "role": "member"},
+            {"id": 32, "username": "two", "role": "member"},
+        )
+        profiles = {
+            31: {"primary_goal": "Strength", "experience_level": "Beginner"},
+            32: {"primary_goal": "Endurance", "experience_level": "Advanced"},
+        }
+        with (
+            patch.object(workout_route, "get_workout_history", return_value=HISTORY),
+            patch.object(
+                workout_route,
+                "get_fitness_profile",
+                side_effect=lambda user: profiles[user["id"]],
+            ) as get_profile,
+        ):
+            first = workout_route.get_workout_coaching(members[0], CURRENT_WORKOUT, NO_PAIN)
+            second = workout_route.get_workout_coaching(members[1], CURRENT_WORKOUT, NO_PAIN)
+
+        self.assertEqual(get_profile.call_args_list[0].args[0], members[0])
+        self.assertEqual(get_profile.call_args_list[1].args[0], members[1])
+        self.assertIn("strength goal", first["explanation"])
+        self.assertIn("endurance", second["explanation"].lower())
+
+    def test_safety_explanation_is_unchanged_by_profile_in_all_languages(self):
+        decision = {"decision": PAUSE_PROGRESSION}
+        profile = {"primary_goal": "Strength", "experience_level": "Advanced"}
+
+        for language in ("english", "hindi", "hinglish"):
+            with self.subTest(language=language):
+                self.assertEqual(
+                    explain_coaching_decision(decision, language, profile),
+                    explain_coaching_decision(decision, language),
+                )
+    def test_safety_pause_overrides_all_profile_context(self):
+        member = {"id": 33, "username": "member", "role": "member"}
+        with (
+            patch.object(workout_route, "get_workout_history", return_value=HISTORY),
+            patch.object(
+                workout_route,
+                "get_fitness_profile",
+                return_value={
+                    "primary_goal": "Strength",
+                    "experience_level": "Advanced",
+                },
+            ),
+        ):
+            result = workout_route.get_workout_coaching(
+                member,
+                CURRENT_WORKOUT,
+                {"requires_safety_review": True},
+            )
+
+        self.assertEqual(result["decision"]["decision"], PAUSE_PROGRESSION)
+        self.assertIn("paused for safety review", result["explanation"].lower())
+        self.assertNotIn("strength goal", result["explanation"].lower())
+        self.assertNotIn("advanced level", result["explanation"].lower())
+
 if __name__ == "__main__":
     unittest.main()

@@ -10,6 +10,8 @@ from backend.database.operations import (
     save_workout,
     undo_last_workout,
 )
+from backend.routes.profile import get_fitness_profile, update_fitness_profile
+from backend.routes.progress import get_member_progress
 from backend.routes.voice import process_voice_workout
 from backend.routes.workout import get_member_workout_history, get_workout_coaching
 from backend.services.workout_progress import (
@@ -110,6 +112,83 @@ if user["role"] != "member":
     st.info("Workout recording and history are available to member accounts.")
     st.stop()
 
+try:
+    fitness_profile = get_fitness_profile(user)
+except Exception:
+    fitness_profile = None
+    st.error("Fitness profile is temporarily unavailable.")
+else:
+    with st.expander("Fitness profile", expanded=fitness_profile is None):
+        profile = fitness_profile or {}
+        goal_options = (
+            "Not set",
+            "Strength",
+            "Muscle building",
+            "Endurance",
+            "General fitness",
+            "Flexibility",
+        )
+        experience_options = ("Not set", "Beginner", "Intermediate", "Advanced")
+        days_options = ("Not set", 1, 2, 3, 4, 5, 6, 7)
+        current_goal = profile.get("primary_goal") or "Not set"
+        current_experience = profile.get("experience_level") or "Not set"
+        current_days = profile.get("target_workout_days_per_week") or "Not set"
+
+        with st.form("fitness_profile_form"):
+            primary_goal = st.selectbox(
+                "Primary fitness goal",
+                goal_options,
+                index=goal_options.index(current_goal)
+                if current_goal in goal_options
+                else 0,
+            )
+            experience_level = st.selectbox(
+                "Experience level",
+                experience_options,
+                index=experience_options.index(current_experience)
+                if current_experience in experience_options
+                else 0,
+            )
+            target_days = st.selectbox(
+                "Target workout days per week",
+                days_options,
+                index=days_options.index(current_days)
+                if current_days in days_options
+                else 0,
+            )
+            duration = st.number_input(
+                "Preferred workout duration (minutes)",
+                min_value=1,
+                value=profile.get("preferred_workout_duration_minutes"),
+                step=5,
+            )
+            available_equipment = st.multiselect(
+                "Available equipment",
+                ("Gym", "Home equipment", "Bodyweight"),
+                default=profile.get("available_equipment") or [],
+            )
+            profile_submitted = st.form_submit_button("Save profile")
+
+        if profile_submitted:
+            profile_data = {
+                "primary_goal": None if primary_goal == "Not set" else primary_goal,
+                "experience_level": (
+                    None if experience_level == "Not set" else experience_level
+                ),
+                "target_workout_days_per_week": (
+                    None if target_days == "Not set" else target_days
+                ),
+                "preferred_workout_duration_minutes": duration,
+                "available_equipment": available_equipment,
+            }
+            try:
+                update_fitness_profile(user, profile_data)
+            except ValueError as exc:
+                st.error(str(exc))
+            except Exception:
+                st.error("Fitness profile could not be saved. Please try again.")
+            else:
+                st.success("Fitness profile saved.")
 st.write("Record a workout update and view its transcription and extracted details.")
 recording = st.audio_input("Record your voice")
 
@@ -403,10 +482,22 @@ if st.button("Undo last workout"):
         else:
             st.info("There is no workout to undo.")
 try:
-    history = get_member_workout_history(member)
+    progress = get_member_progress(member)
+    history = progress["history"]
+    insights = progress["insights"]
 except Exception:
     st.error("Workout history is temporarily unavailable.")
     history = []
+    insights = None
+
+if insights is not None:
+    st.subheader("Progress insights")
+    st.write(insights["consistency"])
+    for insight in insights["performance"]:
+        st.write(f"- {insight}")
+    st.caption(insights["goal_context"])
+    if insights["experience_context"]:
+        st.caption(insights["experience_context"])
 
 if history:
     exercises = get_exercise_options(history)

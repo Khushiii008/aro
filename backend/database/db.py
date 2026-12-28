@@ -46,6 +46,30 @@ def initialize_database() -> None:
                 logged_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (member_id) REFERENCES users (id)
             );
+            CREATE TABLE IF NOT EXISTS member_profiles (
+                member_id INTEGER PRIMARY KEY,
+                primary_goal TEXT CHECK (
+                    primary_goal IS NULL OR primary_goal IN (
+                        'Strength', 'Muscle building', 'Endurance',
+                        'General fitness', 'Flexibility'
+                    )
+                ),
+                experience_level TEXT CHECK (
+                    experience_level IS NULL OR experience_level IN (
+                        'Beginner', 'Intermediate', 'Advanced'
+                    )
+                ),
+                target_workout_days_per_week INTEGER CHECK (
+                    target_workout_days_per_week IS NULL OR
+                    target_workout_days_per_week BETWEEN 1 AND 7
+                ),
+                preferred_workout_duration_minutes INTEGER CHECK (
+                    preferred_workout_duration_minutes IS NULL OR
+                    preferred_workout_duration_minutes > 0
+                ),
+                available_equipment TEXT NOT NULL DEFAULT '[]',
+                FOREIGN KEY (member_id) REFERENCES users (id) ON DELETE CASCADE
+            );
             """
         )
     finally:
