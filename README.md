@@ -10,7 +10,7 @@ Aro is a personal AI fitness companion built with Streamlit and Python. Members 
 
 ## 🚀 Live Demo
 
-[**Open the Aro live demo**]([LIVE_DEMO_URL])
+[**Open the Aro live demo**](https://khushiii008-aro-app-ttuwa9.streamlit.app/)
 
 ## Key features
 
