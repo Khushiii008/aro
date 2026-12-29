@@ -120,13 +120,14 @@ python -m pip install -r requirements.txt
 
 ### 3. Configure the Sarvam API key
 
-Copy `.env.example` to `.env` and replace the placeholder with a Sarvam API key:
+Aro uses a Sarvam API key for voice transcription, workout information extraction, and spoken AI coaching.
 
-```dotenv
+**For local development:**
+
+Copy `.env.example` to `.env` and replace the placeholder with your Sarvam API key:
+
+```env
 SARVAM_API_KEY=your_sarvam_api_key_here
-```
-
-`SARVAM_API_KEY` is used for Saaras transcription, Sarvam 105B extraction, and Bulbul speech. Keep `.env` private; it is ignored by Git. Without a key, the app can still be opened and manual workout entry remains available, but Sarvam-powered voice processing and spoken coaching require configuration.
 
 ## Run Aro
 
