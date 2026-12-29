@@ -35,6 +35,17 @@ from backend.utils.validators import (
 
 
 WORKOUT_FIELDS = ("exercise", "sets", "reps", "weight_kg")
+ARO_LOGO = (
+    '<svg class="aro-logo-mark" viewBox="0 0 48 48" role="img" '
+    'aria-label="Aro mark" xmlns="http://www.w3.org/2000/svg">'
+    '<rect x="1" y="1" width="46" height="46" rx="15" fill="#216B50"/>'
+    '<path d="M13.5 35 21.6 14.4a2.55 2.55 0 0 1 4.8 0L34.5 35" '
+    'fill="none" stroke="#FAFCFA" stroke-width="3.4" stroke-linecap="round"/>'
+    '<path d="M17.2 25h5l2-4.2 3.2 7 2.1-3.7h2.8" '
+    'fill="none" stroke="#A8DCC1" stroke-width="2.8" stroke-linecap="round" '
+    'stroke-linejoin="round"/>'
+    '</svg>'
+)
 
 
 st.set_page_config(page_title="Aro Voice Workout", page_icon="\U0001F399\ufe0f")
@@ -54,7 +65,10 @@ st.markdown(
     }
     .stApp { background: var(--aro-paper); color: var(--aro-ink); }
     [data-testid="stAppViewContainer"] { background: var(--aro-paper); }
-    .block-container { max-width: 1160px; padding: 1.6rem 2rem 3rem; }
+    .block-container { max-width: 1160px; padding: 4.8rem 2rem 3rem; }
+    [data-testid="stHeader"] {
+        background: var(--aro-paper); border-bottom: 1px solid var(--aro-border);
+    }
     .main h1 { color: var(--aro-ink); font-weight: 750; letter-spacing: -0.03em; }
     .main h2, .main h3 { color: var(--aro-forest); font-weight: 700; letter-spacing: -0.02em; }
     .main [data-testid="stMarkdownContainer"] p,
@@ -235,20 +249,24 @@ st.markdown(
         outline: 3px solid var(--aro-mint); outline-offset: 2px;
     }
     .aro-login-kicker {
-        display: inline-block; color: var(--aro-forest); background: #D4EDE0;
-        border-radius: 999px; padding: 0.35rem 0.8rem; font-weight: 650;
+        display: inline-block; max-width: 100%; color: var(--aro-forest);
+        background: #D4EDE0; border-radius: 999px; padding: 0.35rem 0.8rem;
+        font-weight: 650; line-height: 1.35; overflow-wrap: anywhere;
     }
     .aro-welcome {
         background: linear-gradient(135deg, #D4EDE0 0%, #FAFCFA 82%);
         border-left: 5px solid var(--aro-forest); border-radius: 0 18px 18px 0;
         padding: 1.4rem 1.5rem; margin: 0.5rem 0 1rem;
     }
-    .aro-brand-mark {
-        display: inline-flex; align-items: center; justify-content: center;
-        width: 2.6rem; height: 2.6rem; margin-right: 0.55rem;
-        border-radius: 12px; color: #FFFFFF; background: var(--aro-forest);
-        font-size: 1.35rem; font-weight: 800; vertical-align: middle;
-        box-shadow: 0 4px 12px rgba(33, 107, 80, 0.2);
+    .aro-brand-lockup {
+        display: flex; align-items: center; gap: 0.7rem;
+        color: var(--aro-forest); font-size: clamp(2.2rem, 4vw, 2.8rem);
+        font-weight: 780; line-height: 1.12; letter-spacing: -0.04em;
+        margin: 0.8rem 0 0.25rem;
+    }
+    .aro-logo-mark {
+        display: block; flex: 0 0 auto; width: 2.8rem; height: 2.8rem;
+        filter: drop-shadow(0 4px 8px rgba(33, 107, 80, 0.16));
     }
     .aro-review-label {
         color: var(--aro-muted); font-size: 0.82rem; font-weight: 650;
@@ -264,7 +282,7 @@ st.markdown(
         gap: 0.55rem; color: var(--aro-forest); font-size: 1.2rem;
         font-weight: 750; margin: 0.2rem 0 1rem;
     }
-    .aro-trainer-brand .aro-brand-mark { margin: 0; }
+    .aro-trainer-brand .aro-logo-mark { width: 2.45rem; height: 2.45rem; }
     .aro-trainer-title {
         color: var(--aro-ink); font-size: clamp(1.8rem, 4vw, 2.5rem);
         font-weight: 750; letter-spacing: -0.03em; margin: 0.25rem 0 0.65rem;
@@ -294,9 +312,42 @@ st.markdown(
     [data-testid="stAlert"] { border: 1px solid var(--aro-border); }
     .main hr { border-color: var(--aro-border); }
     @media (max-width: 700px) {
-        .block-container { padding: 1.25rem 1rem 2.5rem; }
-        [data-testid="stTabs"] [role="tablist"] { overflow-x: auto; }
-        [data-testid="stTabs"] [role="tab"] { padding: 0.55rem 0.65rem; }
+        .block-container {
+            box-sizing: border-box; width: 100%; padding: 4.4rem 0.9rem 2.25rem;
+        }
+        [data-testid="stTabs"] [role="tablist"] {
+            display: flex; flex-wrap: wrap; gap: 0.4rem;
+            overflow: visible; white-space: normal;
+        }
+        [data-testid="stTabs"] [role="tab"] {
+            box-sizing: border-box; flex: 1 1 calc(50% - 0.4rem);
+            min-width: 0; max-width: none; padding: 0.65rem 0.45rem;
+            white-space: normal; text-align: center; line-height: 1.25;
+        }
+        [data-testid="stHorizontalBlock"] {
+            display: flex !important; flex-direction: column !important;
+            gap: 0.85rem !important;
+        }
+        [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+            box-sizing: border-box; width: 100% !important;
+            min-width: 0 !important; flex: 1 1 auto !important;
+        }
+        [data-testid="stVerticalBlockBorderWrapper"] { min-width: 0; }
+        [data-testid="stDataFrame"], [data-testid="stVegaLiteChart"],
+        [data-testid="stArrowVegaLiteChart"] { max-width: 100%; }
+        .stButton > button, .stFormSubmitButton > button {
+            width: 100%; min-height: 2.8rem;
+        }
+        [data-testid="stAudioInputActionButton"] { min-width: 2.8rem; min-height: 2.8rem; }
+        .aro-logo-mark { width: 2.45rem; height: 2.45rem; }
+        .aro-brand-lockup { gap: 0.55rem; margin-top: 0.55rem; }
+        .aro-welcome { padding: 1.1rem; }
+        [data-testid="stAudioInput"] { max-width: 100%; }
+    }
+    @media (max-width: 380px) {
+        .block-container { padding-left: 0.7rem; padding-right: 0.7rem; }
+        [data-testid="stTabs"] [role="tab"] { font-size: 0.9rem; }
+        .aro-login-kicker { font-size: 0.78rem; padding: 0.32rem 0.65rem; }
     }
     </style>
     """,
@@ -317,7 +368,10 @@ if not isinstance(user, dict) or not {"id", "username", "role"} <= user.keys():
     intro_column, account_column = st.columns([1.1, 1], gap="large")
     with intro_column:
         st.markdown('<span class="aro-login-kicker">YOUR WORKOUT COMPANION</span>', unsafe_allow_html=True)
-        st.markdown('<h1><span class="aro-brand-mark">A</span>Aro</h1>', unsafe_allow_html=True)
+        st.markdown(
+            f'<div class="aro-brand-lockup">{ARO_LOGO}<span>Aro</span></div>',
+            unsafe_allow_html=True,
+        )
         st.header("Find your rhythm.")
         st.write("Voice-first workout logging and personal progress, all in one place.")
         st.markdown(
@@ -401,9 +455,7 @@ if user["role"] != "member":
         with st.container(border=True):
             st.markdown(
                 '<div class="aro-trainer-welcome">'
-                '<div class="aro-trainer-brand">'
-                '<span class="aro-brand-mark">A</span><span>Aro</span>'
-                '</div>'
+                f'<div class="aro-trainer-brand">{ARO_LOGO}<span>Aro</span></div>'
                 '<h1 class="aro-trainer-title">Welcome to Aro</h1>'
                 '<p class="aro-trainer-copy">Your personal AI fitness companion, built to help individuals track workouts, understand progress and stay consistent.</p>'
                 '<div class="aro-trainer-notice">Workout recording and progress tracking are currently available to member accounts.</div>'
