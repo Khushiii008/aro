@@ -6,6 +6,7 @@ import sqlite3
 from contextlib import closing
 
 from backend.database.db import get_connection
+from backend.utils.exercises import normalize_exercise_name
 from backend.utils.validators import validate_fitness_profile, validate_workout_data
 
 
@@ -130,7 +131,7 @@ def save_workout(member_id: int, workout_data: dict) -> int:
                 "VALUES (?, ?, ?, ?, ?)",
                 (
                     member_id,
-                    workout_data["exercise"],
+                    normalize_exercise_name(workout_data["exercise"]),
                     workout_data["sets"],
                     workout_data["reps"],
                     workout_data["weight_kg"],
@@ -156,7 +157,11 @@ def get_workout_history(member_id: int) -> list[dict]:
             (member_id,),
         )
         columns = [description[0] for description in cursor.description]
-        return [dict(zip(columns, row)) for row in cursor.fetchall()]
+        records = [dict(zip(columns, row)) for row in cursor.fetchall()]
+
+    for record in records:
+        record["exercise"] = normalize_exercise_name(record.get("exercise"))
+    return records
 
 
 def undo_last_workout(member_id: int) -> bool:

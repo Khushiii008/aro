@@ -1,3 +1,8 @@
+import math
+
+from backend.utils.exercises import exercise_key
+
+
 def validate_workout_data(data: dict) -> dict:
     """Validate parsed workout fields and report invalid and missing values."""
     fields = ("exercise", "sets", "reps", "weight_kg")
@@ -11,12 +16,17 @@ def validate_workout_data(data: dict) -> dict:
             continue
 
         if field == "exercise":
-            if not isinstance(value, str) or not value.strip():
-                errors[field] = "must be a non-empty string"
+            if not isinstance(value, str) or not exercise_key(value):
+                errors[field] = "must contain a non-empty exercise name"
         elif field in ("sets", "reps"):
             if type(value) is not int or value <= 0:
                 errors[field] = "must be a positive integer"
-        elif isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+        elif (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or value < 0
+            or isinstance(value, float) and not math.isfinite(value)
+        ):
             errors[field] = "must be a non-negative number"
 
     return {
@@ -55,7 +65,7 @@ def assess_weight_entry(workout_data: dict, workout_history: list[dict]) -> dict
             previous = record.get("weight_kg")
             if (
                 isinstance(previous_exercise, str)
-                and previous_exercise.strip().casefold() == exercise.strip().casefold()
+                and exercise_key(previous_exercise) == exercise_key(exercise)
                 and isinstance(previous, (int, float))
                 and not isinstance(previous, bool)
                 and previous >= 0

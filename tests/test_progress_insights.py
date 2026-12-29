@@ -65,6 +65,18 @@ class ProgressInsightTests(unittest.TestCase):
         self.assertIn("logged workouts only", result["performance"][0])
         self.assertIn("do not establish a strength improvement", result["goal_context"])
 
+    def test_performance_insights_match_exercise_name_variants(self):
+        history = [
+            self._workout(2, "2026-07-20 10:00:00", exercise="PUSH ups", weight=45),
+            self._workout(1, "2026-07-05 10:00:00", exercise="push-up", weight=40),
+        ]
+
+        result = generate_progress_insights(history, {"primary_goal": "Strength"}, self.TODAY)
+
+        self.assertEqual(len(result["performance"]), 1)
+        self.assertIn("For Push Up", result["performance"][0])
+        self.assertIn("load 40 kg to 45 kg", result["performance"][0])
+
     def test_missing_profile_keeps_insights_limited_to_recorded_data(self):
         result = generate_progress_insights(
             [self._workout(1, "2026-07-20 10:00:00")], None, self.TODAY

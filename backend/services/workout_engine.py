@@ -1,4 +1,5 @@
 from backend.utils.validators import validate_workout_data
+from backend.utils.exercises import exercise_key
 
 
 PAUSE_PROGRESSION = "pause_progression"
@@ -55,11 +56,11 @@ def evaluate_workout(
             "More history for this exercise is needed before coaching.",
         )
 
-    exercise = current_workout["exercise"].strip().casefold()
+    exercise = exercise_key(current_workout["exercise"])
     has_matching_history = any(
         isinstance(record, dict)
         and isinstance(record.get("exercise"), str)
-        and record["exercise"].strip().casefold() == exercise
+        and exercise_key(record["exercise"]) == exercise
         for record in workout_history
     )
     if not has_matching_history:

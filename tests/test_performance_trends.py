@@ -75,8 +75,19 @@ class PerformanceTrendTests(unittest.TestCase):
 
         self.assertEqual(
             {item["exercise"]: item["trend"] for item in trends},
-            {"Bench press": "declining", "Squat": "improving"},
+            {"Bench Press": "declining", "Squat": "improving"},
         )
+
+    def test_plural_and_punctuation_variants_share_one_trend(self):
+        sessions = self._sessions("push-up")
+        for session in sessions[3:]:
+            session["exercise"] = "PUSH ups"
+
+        trends = analyze_performance_trends(sessions, {"primary_goal": "Strength"})
+
+        self.assertEqual(len(trends), 1)
+        self.assertEqual(trends[0]["exercise"], "Push Up")
+        self.assertEqual(trends[0]["session_count"], 6)
 
     def test_history_is_sorted_chronologically_before_comparison(self):
         sessions = list(reversed(self._sessions()))

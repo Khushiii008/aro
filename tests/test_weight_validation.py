@@ -29,6 +29,13 @@ class WeightEntryWarningTests(unittest.TestCase):
         self.assertEqual(result["previous_weight_kg"], 40)
         self.assertGreaterEqual(len(result["reasons"]), 1)
 
+    def test_weight_history_matches_punctuation_and_plural_variants(self):
+        history = [{"exercise": "push-up", "weight_kg": 40}]
+        result = assess_weight_entry(self._workout("PUSH ups", 150), history)
+
+        self.assertEqual(result["previous_weight_kg"], 40)
+        self.assertTrue(result["is_suspicious"])
+
     def test_legitimate_weight_increase_is_not_flagged(self):
         history = [{"exercise": "Squat", "weight_kg": 40}]
 

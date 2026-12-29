@@ -1,5 +1,7 @@
 """Helpers for preparing member-scoped workout progress views."""
 
+from backend.utils.exercises import exercise_key, normalize_exercise_name
+
 
 def get_exercise_options(workout_history: list[dict]) -> list[str]:
     """Return distinct non-empty exercise names from a member's history."""
@@ -12,8 +14,8 @@ def get_exercise_options(workout_history: list[dict]) -> list[str]:
             continue
         exercise = record.get("exercise")
         if isinstance(exercise, str) and exercise.strip():
-            label = exercise.strip()
-            exercises.setdefault(label.casefold(), label)
+            label = normalize_exercise_name(exercise)
+            exercises.setdefault(exercise_key(label), label)
     return sorted(exercises.values(), key=str.casefold)
 
 
@@ -33,7 +35,7 @@ def build_weight_chart_data(
         weight_kg = record.get("weight_kg")
         if (
             isinstance(exercise, str)
-            and exercise.strip().casefold() == selected_exercise.strip().casefold()
+            and exercise_key(exercise) == exercise_key(selected_exercise)
             and logged_at
             and isinstance(weight_kg, (int, float))
             and not isinstance(weight_kg, bool)

@@ -31,6 +31,14 @@ class VoiceSafetyIntegrationTests(unittest.TestCase):
         self.assertTrue(result["safety_result"]["requires_safety_review"])
         self.assertEqual(result["safety_result"]["body_parts"], ["shoulder"])
 
+    def test_voice_exercise_name_is_canonicalized(self):
+        result, _ = self.run_pipeline(
+            "I did push ups.",
+            {**VALID_WORKOUT, "exercise": "  PUSH---UPS  "},
+        )
+
+        self.assertEqual(result["workout_data"]["exercise"], "Push Up")
+
     def test_pain_without_body_part_still_requires_review(self):
         result, _ = self.run_pipeline("I feel pain after the workout.")
 
@@ -51,6 +59,14 @@ class VoiceSafetyIntegrationTests(unittest.TestCase):
         self.assertFalse(result["safety_result"]["pain_detected"])
         self.assertFalse(result["safety_result"]["requires_safety_review"])
         self.assertEqual(result["workout_data"], VALID_WORKOUT)
+
+    def test_emergency_stops_before_llm_workout_parse(self):
+        result, parser = self.run_pipeline("I have chest pressure.")
+
+        parser.assert_not_called()
+        self.assertTrue(result["safety_result"]["emergency_detected"])
+        self.assertTrue(result["safety_result"]["requires_safety_review"])
+        self.assertIsNone(result["workout_data"])
 
     def test_preserves_saaras_language_metadata(self):
         transcription = {
@@ -85,7 +101,10 @@ class VoiceSafetyIntegrationTests(unittest.TestCase):
         with patch.object(voice, "transcribe_audio", side_effect=RuntimeError("secret detail")):
             result = voice.process_voice_workout(b"audio", "test-key")
 
-        self.assertEqual(result["error"], "Audio transcription failed")
+        self.assertEqual(
+            result["error"],
+            "We couldn't transcribe that recording. Please try again or use manual entry.",
+        )
         self.assertNotIn("secret detail", str(result))
         self.assertIn("safety_result", result)
 

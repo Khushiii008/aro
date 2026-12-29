@@ -2,6 +2,8 @@ from datetime import datetime, timezone
 from math import isfinite
 from statistics import median
 
+from backend.utils.exercises import exercise_key, normalize_exercise_name
+
 
 _MIN_SESSIONS = 6
 
@@ -148,13 +150,13 @@ def analyze_performance_trends(workout_history: list[dict], profile: dict | None
         logged = _logged_at(record.get("logged_at"))
         if not isinstance(exercise, str) or not exercise.strip() or logged is None:
             continue
-        key = exercise.strip().casefold()
+        key = exercise_key(exercise)
         sessions_by_exercise.setdefault(key, []).append((logged, record))
 
     results = []
     for sessions in sessions_by_exercise.values():
         sessions.sort(key=lambda item: (item[0], item[1].get("id", 0) or 0))
-        exercise = sessions[-1][1]["exercise"].strip()
+        exercise = normalize_exercise_name(sessions[-1][1]["exercise"])
         records = [record for _, record in sessions]
         comparisons = _metric_comparisons(records) if len(records) >= _MIN_SESSIONS else {
             "weight_kg": None,
@@ -175,7 +177,7 @@ def analyze_performance_trends(workout_history: list[dict], profile: dict | None
                 "explanation": _explanation(trend, goal, experience),
             }
         )
-    return sorted(results, key=lambda item: item["exercise"].casefold())
+    return sorted(results, key=lambda item: exercise_key(item["exercise"]))
 
 def _plateau_explanation(
     status: str, exercise: str, session_count: int, evidence: list[str], goal: str | None, experience: str | None

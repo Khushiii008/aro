@@ -4,7 +4,36 @@ from backend.services.coaching import (
     explain_coaching_decision,
     select_coaching_language,
 )
+from backend.services.safety import assess_safety
 from backend.services.workout_engine import evaluate_workout
+from backend.utils.exercises import normalize_exercise_name
+from backend.utils.validators import validate_workout_data
+
+
+def review_manual_workout(workout_data: dict, pain_note: str = "") -> dict:
+    """Validate manual details and apply the shared deterministic safety check."""
+    if not isinstance(workout_data, dict):
+        raise ValueError("Workout data must be a dictionary")
+    if not isinstance(pain_note, str):
+        pain_note = ""
+
+    exercise = workout_data.get("exercise")
+    normalized_data = dict(workout_data)
+    if isinstance(exercise, str):
+        normalized_data["exercise"] = normalize_exercise_name(exercise)
+    safety_text = " ".join(
+        part.strip()
+        for part in (exercise, pain_note)
+        if isinstance(part, str) and part.strip()
+    )
+    return {
+        "transcript": pain_note.strip(),
+        "safety_text": safety_text,
+        "workout_data": normalized_data,
+        "validation_result": validate_workout_data(normalized_data),
+        "safety_result": assess_safety(safety_text),
+        "source": "manual",
+    }
 
 
 def get_workout_coaching(

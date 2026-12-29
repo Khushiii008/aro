@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 from backend.routes import workout as workout_route
 from backend.services.coaching import explain_coaching_decision, select_coaching_language
+from backend.services.safety import assess_safety
 from backend.services.workout_engine import (
     MAINTAIN_CURRENT_LOAD,
     MORE_DATA_NEEDED,
@@ -31,6 +32,22 @@ class WorkoutEngineTests(unittest.TestCase):
 
         self.assertEqual(result["decision"], PAUSE_PROGRESSION)
         self.assertFalse(result["progression_allowed"])
+
+    def test_detected_pain_pauses_progression(self):
+        safety_result = assess_safety("My knee pains during the exercise.")
+        result = evaluate_workout(CURRENT_WORKOUT, HISTORY, safety_result)
+
+        self.assertEqual(result["decision"], PAUSE_PROGRESSION)
+        self.assertFalse(result["progression_allowed"])
+
+    def test_coaching_matches_historical_name_variants(self):
+        result = evaluate_workout(
+            {**CURRENT_WORKOUT, "exercise": "PUSH-ups"},
+            [{**HISTORY[0], "exercise": "push-up"}],
+            NO_PAIN,
+        )
+
+        self.assertEqual(result["decision"], MAINTAIN_CURRENT_LOAD)
 
     def test_negated_pain_does_not_automatically_pause_progression(self):
         result = evaluate_workout(CURRENT_WORKOUT, HISTORY, NO_PAIN)

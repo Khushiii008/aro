@@ -53,6 +53,37 @@ class WorkoutOperationTests(unittest.TestCase):
         self.assertEqual([record["id"] for record in history], [workout_id])
         self.assertEqual(history[0]["exercise"], "Squat")
 
+    def test_save_normalizes_new_name_and_read_normalizes_legacy_without_updating_it(self):
+        workout_id = operations.save_workout(
+            self.member_one_id, self._workout(exercise="  PUSH---UPS  ")
+        )
+        connection = db.get_connection()
+        try:
+            connection.execute(
+                "INSERT INTO workouts (member_id, exercise, sets, reps, weight_kg) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (self.member_one_id, "push-up", 3, 8, 20.0),
+            )
+            connection.commit()
+            stored = connection.execute(
+                "SELECT exercise FROM workouts WHERE id = ?", (workout_id,)
+            ).fetchone()[0]
+        finally:
+            connection.close()
+
+        history = operations.get_workout_history(self.member_one_id)
+
+        self.assertEqual(stored, "Push Up")
+        self.assertEqual([record["exercise"] for record in history], ["Push Up", "Push Up"])
+        connection = db.get_connection()
+        try:
+            legacy_stored = connection.execute(
+                "SELECT exercise FROM workouts WHERE exercise = 'push-up'"
+            ).fetchone()[0]
+        finally:
+            connection.close()
+        self.assertEqual(legacy_stored, "push-up")
+
     def test_save_rejects_incomplete_workout(self):
         incomplete_workout = {"exercise": "Squat", "sets": 3, "reps": 8}
 
@@ -61,9 +92,13 @@ class WorkoutOperationTests(unittest.TestCase):
 
     def test_save_rejects_invalid_workout_values(self):
         invalid_workouts = (
+            self._workout(exercise="---"),
             self._workout(sets=0),
             self._workout(reps="eight"),
             self._workout(weight_kg=-1),
+            self._workout(weight_kg=float("nan")),
+            self._workout(weight_kg=float("inf")),
+            self._workout(weight_kg=float("-inf")),
         )
 
         for workout in invalid_workouts:

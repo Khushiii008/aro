@@ -106,7 +106,7 @@ class StalledProgressTests(unittest.TestCase):
 
         self.assertEqual(
             {item["exercise"]: item["status"] for item in result["items"]},
-            {"Bench press": "not_stalled", "Squat": "possible_plateau"},
+            {"Bench Press": "not_stalled", "Squat": "possible_plateau"},
         )
         self.assertEqual(result["exercises"], ["Squat"])
 

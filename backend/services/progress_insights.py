@@ -6,6 +6,7 @@ from backend.services.performance_trends import (
     detect_stalled_progress,
 )
 from backend.services.workout_consistency import track_workout_consistency
+from backend.utils.exercises import exercise_key, normalize_exercise_name
 
 
 _GOAL_CONTEXT = {
@@ -53,7 +54,7 @@ def _performance_insights(workout_history: list[dict]) -> list[str]:
         logged = _logged_date(record.get("logged_at"))
         if not isinstance(exercise, str) or not exercise.strip() or logged is None:
             continue
-        entries_by_exercise.setdefault(exercise.strip().casefold(), []).append(
+        entries_by_exercise.setdefault(exercise_key(exercise), []).append(
             (logged, record)
         )
 
@@ -64,7 +65,7 @@ def _performance_insights(workout_history: list[dict]) -> list[str]:
         entries.sort(key=lambda item: (item[0], item[1].get("id", 0) or 0))
         first_date, first = entries[0]
         last_date, last = entries[-1]
-        exercise = last.get("exercise", "Exercise").strip()
+        exercise = normalize_exercise_name(last.get("exercise", "Exercise"))
         changes = []
         for field, label, unit in (
             ("sets", "sets", ""),
